@@ -19,6 +19,8 @@ import numpy as np
 from app.automation.frame import Frame, Pixels, Rect
 from app.automation.ocr_engine import Layout, OcrEngine, Text
 
+MOST_PIECES = 12  # that are read one by one
+
 
 @dataclass(frozen=True)
 class PageView:
@@ -61,6 +63,31 @@ def look(frame: Frame, ocr: OcrEngine) -> PageView:
     return PageView(frame, tuple(texts), tuple(boxes), tuple(marks), tuple(panels))
 
 
+def unread_texts(view: PageView, ocr: OcrEngine) -> list[Text]:
+    """Reads what was skipped: ink that belongs to no text, piece by piece.
+
+    Tesseract passes over about one of twenty short words that stand alone, such as "Pots"
+    in a list, although they are perfectly readable.
+    """
+    frame = view.frame
+    reach = max(1, round(7 * frame.scale))  # joins letters and words, but not two columns
+    ink = cv2.dilate(cv2.Canny(frame.gray(), 60, 180), np.ones((3, reach), np.uint8))
+    contours, _ = cv2.findContours(ink, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    known = [text.area for text in view.texts] + list(view.marks)
+    pieces = [
+        area
+        for area in (frame.to_points(*cv2.boundingRect(contour)) for contour in contours)
+        if 6 <= area.height <= 30 and area.width >= 6
+        if not any(area.overlap(other) > 0.3 for other in known)
+    ]
+    found = []
+    for area in sorted(pieces, key=lambda piece: piece.y)[:MOST_PIECES]:
+        around = area.inset(-4)
+        for text in ocr.read(frame.crop(around), Layout.LINE):
+            found.append(Text(text.text, area))
+    return found
+
+
 def find_shapes(frame: Frame) -> tuple[list[Rect], list[Rect]]:
     """Fields and buttons, then checkboxes and radio buttons."""
     edges = cv2.Canny(frame.gray(), 15, 50)
@@ -79,7 +106,7 @@ def find_shapes(frame: Frame) -> tuple[list[Rect], list[Rect]]:
             and 0.85 <= area.width / area.height <= 1.18
             and filled > 0.68
             and _is_smooth(contour)
-            and _stands_alone(edges, frame, area)
+            and _stands_alone(edges, frame, area, *[_free_space(area)] * 2)
         ):
             marks.append(area)
     boxes = _without_doubles(boxes)
@@ -143,6 +170,11 @@ def _is_smooth(contour: np.ndarray) -> bool:
     """Circles and squares bulge outwards everywhere. The letter "a" does not."""
     hull = cv2.contourArea(cv2.convexHull(contour))
     return bool(hull) and cv2.contourArea(contour) / hull > 0.94
+
+
+def _free_space(mark: Rect) -> float:
+    """On a page that is shown smaller, a button also stands closer to its text."""
+    return min(5.0, 0.25 * mark.width)
 
 
 def _stands_alone(

@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from functools import wraps
 from pathlib import Path
 from typing import ParamSpec, TypeVar
@@ -16,7 +17,7 @@ from typing import ParamSpec, TypeVar
 import cv2
 import numpy as np
 
-from app.automation.action_verifier import Verdict, read_box, still_there, verify_text
+from app.automation.action_verifier import CURSOR_BLINK, Verdict, read_box, still_there, verify_text
 from app.automation.frame import Frame, Rect, changed_areas
 from app.automation.ocr_engine import Layout, OcrEngine, Text
 from app.automation.surface import BrowserSurface, Key
@@ -34,6 +35,7 @@ from app.automation.visual_recognition import (
     option_mark,
     paper_around,
     similarity,
+    unread_texts,
 )
 from app.schemas.listing_schema import option_key
 from app.utils.text import counted
@@ -183,6 +185,22 @@ class InteractionEngine:
                 return verdict.how
         raise NeedsUser(f"“{label}” did not accept the text “{_short(text)}”: {verdict.how}.")
 
+    def _name_in_box(self, box: Rect, names: Mapping[str, str], unit: str, label: str) -> str:
+        """Which of the names an empty box says, in pale letters."""
+        words: list[str] = []
+        for _ in range(3):
+            words = _every_word(self._settle().crop(box.inset(4)), self._ocr)
+            for name in names:
+                if _says(words, name) and _says(words, unit):
+                    return name
+            # The blinking cursor stands on the first letter. Look again when it is gone.
+            self._pause(CURSOR_BLINK)
+        if not _says(words, unit):
+            raise NeedsUser(f"The boxes of “{label}” are not in {unit}. Please change that.")
+        raise NeedsUser(
+            f"The boxes of “{label}” do not say which is which. Please enter {_pairs(names, unit)}."
+        )
+
     def begin_form(self) -> None:
         """An empty form is open. Forget what was entered into the last one."""
         self._entered.clear()
@@ -235,18 +253,7 @@ class InteractionEngine:
             self._click(box, self._surface.capture())
             self._hands.select_all()
             self._hands.press(Key.BACKSPACE)
-            shown = [text.text for text in _rows(self._settle().crop(box.inset(4)), self._ocr)]
-            words = " ".join(shown).split()
-            if not any(similarity(word, unit) > 0.8 for word in words):
-                raise NeedsUser(f"The boxes of “{label}” are not in {unit}. Please change that.")
-            name = next(
-                (key for key in left if any(similarity(word, key) > 0.8 for word in words)), None
-            )
-            if name is None:
-                raise NeedsUser(
-                    f"The boxes of “{label}” do not say which is which. "
-                    f"Please enter {_pairs(left, unit)}."
-                )
+            name = self._name_in_box(box, left, unit, label)
             self._hands.type_text(left[name])
             self._settle()
             text = left.pop(name)
@@ -419,8 +426,11 @@ class InteractionEngine:
             if previous is not None and not changed_areas(previous, frame):
                 break  # the end of the list
             rows = _rows(frame, self._ocr)
-            offered += [row.text for row in rows if row.text not in offered]
-            if (row := _pick(option, rows)) is not None:
+            if (row := _pick(option, rows)) is None:
+                rows += unread_texts(PageView(frame, tuple(rows), (), ()), self._ocr)
+                row = _pick(option, rows)
+            offered += [text.text for text in rows if text.text not in offered]
+            if row is not None:
                 # Click in the middle of the row, whatever the length of its text.
                 self._hands.click_list(frame.size.width / 2, row.area.center[1])
                 return True, offered
@@ -514,8 +524,11 @@ class InteractionEngine:
                 if previous is not None and not changed_areas(previous, frame):
                     break
                 view = look(frame, self._ocr)
+                if (row := _pick(option, view.texts)) is None:
+                    view = self._read_rest(view)
+                    row = _pick(option, view.texts)
                 offered += [text.text for text in view.texts if text.text not in offered]
-                if (row := _pick(option, list(view.texts))) is not None:
+                if row is not None:
                     mark = mark_for(row.area, view)
                     dx, dy = area.x + 3, area.y + 3
                     box = mark.moved(dx, dy) if mark else None
@@ -540,6 +553,8 @@ class InteractionEngine:
         for _ in range(self.TRIES):
             heading, view = self._find_label(label, lambda text, seen: True)
             mark = self._option_below(heading, option, view)
+            if mark is None:
+                mark = self._option_below(heading, option, self._read_rest(view))
             if mark is None:
                 continue
             if not is_marked(view.frame, mark):
@@ -937,12 +952,12 @@ class InteractionEngine:
         self, name: str, matching: Callable[[PageView], list[Rect]]
     ) -> tuple[PageView, Rect]:
         """Look here, then down to the end, then from the top. New fields may still load."""
-        deadline = self._now() + self._patience
+        deadline, thorough = self._now() + self._patience, False
         while True:
             view = look(self._settle(), self._ocr)
             for step in (0.0, 0.65, -0.65):
                 while True:
-                    found = matching(view)
+                    found = matching(self._read_rest(view) if thorough else view)
                     if len(found) == 1:
                         return view, found[0]
                     if len(found) > 1:
@@ -955,8 +970,13 @@ class InteractionEngine:
                     if not changed_areas(before, view.frame):
                         break  # the end of the page
             self._check_obstacle(view)
-            if self._now() > deadline:
+            if self._now() > deadline and thorough:
                 raise NeedsUser(f"“{name}” could not be found on the page.{self._describe(view)}")
+            thorough = True  # it takes longer, so only for a name that was not found quickly
+
+    def _read_rest(self, view: PageView) -> PageView:
+        """The same view, with the words that were passed over at first."""
+        return replace(view, texts=(*view.texts, *unread_texts(view, self._ocr)))
 
     def _check_obstacle(self, view: PageView) -> None:
         texts = [text.text for text in self._all_texts(view)]
@@ -1112,6 +1132,18 @@ def _without_nested(areas: list[Rect]) -> list[Rect]:
 def _rows(frame: Frame, ocr: OcrEngine) -> list[Text]:
     """The lines of a list or a button, read as one block of text."""
     return ocr.read(frame, Layout.BLOCK)
+
+
+def _says(words: Sequence[str], wanted: str) -> bool:
+    return any(similarity(word, wanted) > 0.8 for word in words)
+
+
+def _every_word(frame: Frame, ocr: OcrEngine) -> list[str]:
+    """What a small box says. A single word is read in every way there is."""
+    rows = _rows(frame, ocr)
+    rows += unread_texts(PageView(frame, tuple(rows), (), ()), ocr)
+    rows += ocr.read(frame, Layout.LINE)
+    return " ".join(text.text for text in rows).split()
 
 
 def _pick(option: str, rows: Sequence[Text]) -> Text | None:
