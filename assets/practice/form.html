@@ -1,0 +1,121 @@
+<!doctype html>
+<!--
+  A practice listing form for the agent. It runs on this computer only and sends nothing.
+  Add ?problem=missing-option, ignores-typing, notice, slow, freezes, reloads, forgets or silent to the
+  address to make it misbehave.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Practice listing form</title>
+<link rel="stylesheet" href="practice.css">
+<header>
+  <h1>Create a listing</h1>
+  <p>Practice form. Nothing here is sent anywhere.</p>
+</header>
+<form autocomplete="off" onsubmit="return false">
+  <div class="field"><label class="label" for="title">Title *</label><input type="text" id="title"></div>
+  <div class="field"><label class="label" for="description">Description</label><textarea id="description"></textarea></div>
+  <div class="field"><label class="label" for="category">Category *</label>
+    <select id="category"><option value="">Choose a category</option><option>Clothing</option><option>Electronics</option><option>Kitchen</option></select></div>
+  <div id="extra"></div>
+  <div class="field"><label class="label" for="brand">Brand</label>
+    <div class="holder"><input type="text" id="brand" placeholder="Search brands"><div class="list" id="brand-list" hidden></div></div></div>
+  <div class="field"><span class="label">Colours</span>
+    <div class="holder"><div class="combo" id="colours" tabindex="0" role="combobox">Choose colours</div><div class="list" id="colours-list" hidden></div></div></div>
+  <div class="field"><span class="label">Condition *</span>
+    <label class="choice"><input type="radio" name="condition"> New</label>
+    <label class="choice"><input type="radio" name="condition"> Used - Like New</label>
+    <label class="choice"><input type="radio" name="condition"> Used - Good</label></div>
+  <div class="field row">
+    <div><label class="label" for="price">Price *</label><input type="text" id="price"></div>
+    <div><label class="label" for="quantity">Quantity</label><input type="text" id="quantity"></div></div>
+  <div class="field"><label class="label" for="available">Available from</label><input type="text" id="available" placeholder="YYYY-MM-DD"></div>
+  <div class="field"><label class="choice"><input type="checkbox" id="dishwasher"> Dishwasher safe</label></div>
+  <div class="field"><span class="label">Photos</span>
+    <button type="button" onclick="photos.click()">Add photos</button><input type="file" id="photos" accept="image/*" multiple hidden>
+    <div class="previews" id="previews"></div></div>
+  <div class="field"><span class="label">Manual</span>
+    <button type="button" onclick="manual.click()">Choose file</button><input type="file" id="manual" accept=".pdf" hidden>
+    <div id="manual-name" style="margin-top:8px"></div></div>
+  <button type="button" class="main" id="save">Save draft</button>
+  <div id="result"></div>
+</form>
+<script>
+  const $ = id => document.getElementById(id), problem = new URLSearchParams(location.search).get("problem");
+  const wait = problem === "slow" ? 2600 : 600;
+
+  // Fields that appear, after a delay, once a category is chosen.
+  const EXTRA = {
+    Kitchen: [["Material", ["Ceramic", "Glass", "Stainless steel", "Wood"]], ["Capacity in ml"]],
+    Clothing: [["Size", ["S", "M", "L"]], ["Fabric"]],
+    Electronics: [["Connection", ["Bluetooth", "USB-C"]], ["Model"]],
+  };
+  if (problem === "missing-option") EXTRA.Kitchen[0][1] = ["Glass", "Stainless steel", "Wood"];
+  $("category").onchange = event => {
+    const chosen = event.target.value;
+    $("extra").innerHTML = '<div class="loading"><i></i>Loading more fields</div>';
+    setTimeout(() => {
+      $("extra").innerHTML = "";
+      for (const [name, options] of EXTRA[chosen] || []) {
+        const field = document.createElement("div"), id = "extra-" + name.split(" ")[0].toLowerCase();
+        field.className = "field";
+        field.innerHTML = `<label class="label" for="${id}">${name}</label>` + (options
+          ? `<select id="${id}"><option value="">Choose</option>${options.map(o => `<option>${o}</option>`).join("")}</select>`
+          : `<input type="text" id="${id}">`);
+        $("extra").append(field);
+      }
+    }, wait);
+  };
+
+  // A dropdown with a search box. The matches arrive after a short delay.
+  const BRANDS = ["Alder & Sons", "Birchwood", "Clayworks", "Driftline", "Eastgate", "Fernhill", "Glasshouse", "Harbour & Pine", "Ironbridge", "Juniper Lane", "Kettle & Co", "Larkspur", "Millstone", "Northfold", "Oakridge"];
+  let timer;
+  const showBrands = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const text = $("brand").value.toLowerCase(), found = BRANDS.filter(b => b.toLowerCase().includes(text));
+      $("brand-list").innerHTML = found.map(b => `<div>${b.replace("&", "&amp;")}</div>`).join("") || "<div>No brands found</div>";
+      $("brand-list").hidden = false;
+    }, 250);
+  };
+  $("brand").onfocus = $("brand").onclick = $("brand").oninput = showBrands;
+  $("brand").onkeydown = event => { if (event.key === "Escape") { clearTimeout(timer); $("brand-list").hidden = true; } };
+  $("brand-list").onmousedown = event => { event.preventDefault(); if (BRANDS.includes(event.target.textContent)) { $("brand").value = event.target.textContent; $("brand-list").hidden = true; } };
+  $("brand").onblur = () => { clearTimeout(timer); $("brand-list").hidden = true; if (!BRANDS.includes($("brand").value)) $("brand").value = ""; };
+
+  // A dropdown with several choices, longer than its window.
+  const COLOURS = ["Beige", "Black", "Blue", "Brown", "Cream", "Green", "Grey", "Orange", "Pink", "Red", "White", "Yellow"], chosen = new Set();
+  $("colours-list").innerHTML = COLOURS.map(c => `<div data-c="${c}"><input type="checkbox" tabindex="-1">${c}</div>`).join("");
+  $("colours").onclick = () => { $("colours-list").hidden = !$("colours-list").hidden; };
+  $("colours-list").onclick = event => {
+    const row = event.target.closest("[data-c]"), c = row.dataset.c;
+    chosen.has(c) ? chosen.delete(c) : chosen.add(c);
+    row.firstChild.checked = chosen.has(c);
+    $("colours").textContent = COLOURS.filter(x => chosen.has(x)).join(", ") || "Choose colours";
+  };
+  document.addEventListener("mousedown", event => { if (!event.target.closest(".holder")) $("colours-list").hidden = true; });
+  document.addEventListener("keydown", event => { if (event.key === "Escape") document.querySelectorAll(".list").forEach(l => l.hidden = true); });
+
+  $("photos").onchange = event => {
+    $("previews").innerHTML = '<div class="loading" style="margin:0"><i></i>Uploading</div>';
+    const files = [...event.target.files];
+    setTimeout(() => { $("previews").innerHTML = ""; files.forEach(f => { const img = new Image(); img.src = URL.createObjectURL(f); $("previews").append(img); }); }, wait);
+  };
+  $("manual").onchange = event => { $("manual-name").textContent = event.target.files[0]?.name || ""; };
+
+  $("save").onclick = () => {
+    if (problem === "silent") { $("save").disabled = true; return; }  // was it saved? Nobody knows
+    const missing = [["Title", $("title").value], ["Category", $("category").value], ["Condition", document.querySelector("[name=condition]:checked")], ["Price", $("price").value]].filter(([, v]) => !v).map(([n]) => n);
+    $("result").innerHTML = missing.length ? `<div class="error">Please fill in: ${missing.join(", ")}</div>` : '<div class="done">Draft saved</div>';
+  };
+
+  // In the middle of the work, a moment after the category was chosen.
+  if (problem === "forgets") $("price").addEventListener("input", () => setTimeout(() => { $("title").value = $("description").value = ""; }, 1500));
+  if (problem === "freezes" || problem === "reloads") $("category").addEventListener("change", () => setTimeout(() => {
+    if (problem === "reloads") location.search = "?problem=normal";
+    else for (;;);
+  }, 1500));
+  if (problem === "ignores-typing") $("price").oninput = event => { event.target.value = event.target.value.slice(0, 2); };
+  if (problem === "notice") document.body.insertAdjacentHTML("beforeend", '<div class="cover"><div><b>We have updated our terms</b><p>Please read them before you continue.</p><button type="button">Read the terms</button></div></div>');
+</script>
+</html>

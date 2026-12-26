@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Practice copy</title>
+<!--
+  A practice copy of the "Add new product" page of TikTok Shop Seller Center (US). It is
+  built from the screenshots in TikTok's public guide "How to Add Products to Your Shop",
+  so that the agent can be tested without a real shop. It sends nothing anywhere.
+
+  What the guide does not show is an assumption: how the lists look when they are open,
+  and what the page says after saving. The categories and brands are invented.
+
+  Options in the address:  gate=signin|security|busy   result=saved|silent|leaves|refused
+                           menu=1 (photo tiles ask where the photo is)   plain=1 (no hints)
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-width: 1110px; background: #f5f5f5; color: #121415;
+         font: 14px/20px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+  header { height: 52px; background: #000; color: #fff; display: flex; align-items: center;
+           padding: 0 20px; font-size: 18px; }
+  main { width: 1066px; margin: 0 auto; padding: 16px 0 260px; }
+  .top { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  h1 { font-size: 26px; line-height: 34px; margin: 0; flex: 1; }
+  .columns { display: flex; gap: 14px; align-items: flex-start; }
+  aside { width: 270px; } section { width: 782px; }
+  .card { background: #fff; border-radius: 6px; padding: 22px; margin-bottom: 14px; }
+  h2 { font-size: 18px; line-height: 24px; font-weight: 600; margin: 0 0 20px; }
+  .label { font-weight: 600; margin: 18px 0 8px; display: flex; align-items: center; gap: 6px; }
+  .label.light { font-weight: 400; color: #55585c; }
+  .star::before { content: "*"; color: #e5484d; margin-right: 0; }
+  .q { width: 14px; height: 14px; border: 1.3px solid #6b6f73; border-radius: 50%;
+       font-size: 10px; line-height: 11px; text-align: center; color: #6b6f73; font-weight: 400; }
+  .hint { color: #75797d; font-size: 13px; margin: -4px 0 8px; }
+  button { font: inherit; font-weight: 500; border: 0; border-radius: 4px; padding: 6px 14px;
+           background: #ededee; color: #121415; }
+  button.main { background: #2f8f8a; color: #fff; }
+  .field { position: relative; display: flex; align-items: center; height: 34px; background: #fff;
+           border: 1px solid #d3d4d5; border-radius: 4px; padding: 0 10px; width: 100%; }
+  .field:focus-within, .field.open { border-color: #2f8f8a; }
+  .field.bad { border-color: #e5484d; }
+  .field input { border: 0; outline: 0; font: inherit; width: 100%; background: none; padding: 0; }
+  .field input::placeholder { color: #a8abae; }
+  .unit { color: #75797d; } .before { color: #55585c; margin-right: 6px; }
+  .arrow { width: 7px; height: 7px; border: solid #75797d; border-width: 0 1.5px 1.5px 0;
+           transform: rotate(45deg) translate(-2px, -2px); margin-left: auto; flex: none; }
+  .count { color: #a8abae; background: #f0f0f1; font-size: 12px; padding: 0 4px; }
+  .ideas { background: #f4fffd; padding: 10px; margin-bottom: 0; color: #75797d; font-size: 13px; }
+  .chip { display: inline-block; background: #e8f2f1; color: #121415; border-radius: 3px;
+          padding: 3px 9px; margin: 6px 6px 0 0; cursor: default; }
+  .notice { color: #c49a2c; margin-top: 6px; }
+  .photos { display: grid; grid-template-columns: 206px repeat(4, 98px); gap: 10px; }
+  .tile { background: #f2f2f3; border-radius: 4px; height: 98px; overflow: hidden; }
+  .tile:first-child { grid-row: span 2; height: 206px; }
+  .tile.next { background: #fff; border: 1px dashed #c6c8ca; display: flex; align-items: center;
+               justify-content: center; font-size: 13px; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .group { background: #f5f5f5; border-radius: 6px; padding: 14px; margin-bottom: 8px;
+           display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 10px; }
+  .group > .kind { grid-column: 1 / -1; color: #75797d; }
+  .group .label { margin: 12px 0 6px; font-weight: 400; color: #55585c; }
+  .editor { border: 1px solid #d3d4d5; border-radius: 4px; }
+  .tools { display: flex; gap: 22px; padding: 12px 16px 4px; font-weight: 700; color: #33363a; }
+  .words { height: 250px; padding: 10px 16px; outline: 0; overflow: auto; white-space: pre-wrap; }
+  .words:empty::before { content: "Describe your product"; color: #a8abae; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+  th { background: #f5f5f5; text-align: left; font-weight: 500; font-size: 13px; padding: 12px 10px; }
+  th span { display: flex; align-items: center; gap: 5px; }
+  td { padding: 14px 10px; vertical-align: top; border-bottom: 1px solid #d9dadb; }
+  td + td { border-left: 1px solid #e3e4e5; }
+  .problem { color: #e5484d; font-size: 13px; }
+  .choices { display: flex; gap: 40px; }
+  .choice { display: flex; align-items: center; gap: 9px; }
+  .dot { width: 16px; height: 16px; border: 1.5px solid #b9bcbf; border-radius: 50%; }
+  .dot.on { border: 5px solid #2f8f8a; }
+  .row { display: flex; gap: 10px; }
+  .popup { position: absolute; background: #fff; border: 1px solid #dfe0e1; border-radius: 4px;
+           box-shadow: 0 6px 18px rgb(0 0 0 / .14); z-index: 5; display: flex; }
+  .list { max-height: 220px; overflow: auto; padding: 4px 0; min-width: 210px; }
+  .list + .list { border-left: 1px solid #e8e9ea; }
+  .option { padding: 7px 12px; display: flex; gap: 20px; cursor: default; }
+  .option.on { background: #eef6f5; } .option.more::after { content: "›"; margin-left: auto; }
+  .sources div { padding: 14px 16px; }
+  .toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: #fff;
+           border: 1px solid #dfe0e1; box-shadow: 0 4px 14px rgb(0 0 0 / .16); padding: 10px 18px;
+           border-radius: 4px; z-index: 9; }
+  .gate { width: 420px; margin: 120px auto; background: #fff; padding: 32px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<header>Practice copy, nothing is sent</header>
+<div id="page"></div>
+<input type="file" id="chooser" accept="image/*" multiple hidden>
+<script>
+"use strict";
+const asked = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+const make = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; };
+window.formValues = { photos: [], package_length: "9", package_width: "9", package_height: "3", weight: "0.43" };
+window.saves = 0;
+
+const TREE = {
+  "Kitchen & Dining": { "Tableware": ["Bowls", "Plates", "Mugs"], "Food Storage": ["Jars", "Lunch Boxes"],
+                        "Cookware": ["Pans", "Pots"], "Kitchen Tools": ["Chopping Boards", "Knives"] },
+  "Home Decor": { "Vases": ["Glass Vases", "Ceramic Vases"], "Candles": ["Scented Candles"] },
+  "Bedding": { "Blankets": ["Throws"] }, "Bathroom": { "Towels": ["Bath Towels", "Hand Towels"] },
+  "Furniture": { "Chairs": ["Dining Chairs"] }, "Lighting": { "Lamps": ["Table Lamps"] },
+  "Storage": { "Baskets": ["Laundry Baskets"] }, "Garden": { "Planters": ["Outdoor Planters"] },
+};
+const LISTS = {
+  brand: ["No brand", "Acorn House", "Birch & Co", "Clayworks", "Harbour & Pine", "Oakridge", "Stonefield"],
+  material: ["Bamboo", "Ceramic", "Glass", "Oak", "Porcelain", "Stainless Steel", "Stoneware"],
+  shape: ["Round", "Square", "Rectangular", "Oval"],
+  dishwasher: ["Yes", "No"], occasion: ["Everyday", "Wedding"], pieces: ["1", "2", "4", "6"],
+};
+const q = '<span class="q">?</span>';
+const select = (id) => `<div class="field" data-list="${id}" id="${id}" tabindex="0"><span class="shown"></span><i class="arrow"></i></div>`;
+const small = (label, id) => `<div><div class="label">${label}</div>${select(id)}</div>`;
+const cell = (id, sign) => `<td><div class="field">${sign ? '<span class="before">$</span>' : ""}<input id="${id}"></div><div class="problem"></div></td>`;
+const yesNo = (id, label, star, more = []) => `<div class="label ${star}">${label} ${q}</div><div class="choices" id="${id}">${["Yes", "No", ...more].map((t) => `<div class="choice"><span class="dot"></span>${t}</div>`).join("")}</div>`;
+
+const FORM = `<main>
+  <div class="top"><h1>Add new product</h1><button id="draft">Save as a draft</button><button class="main" id="submit">Submit for review</button></div>
+  <div class="columns"><aside>
+    <div class="card"><h2>Listing quality</h2><div class="hint" style="margin:0">Add product information to get recommendations and improve your listing quality.</div></div>
+    <div class="card"><h2>Preview</h2><div>Product details</div><div id="preview" class="tile" style="height:226px;margin-top:10px"></div></div>
+  </aside><section>
+    <div class="card"><h2>Basic information</h2>
+      <div class="label star" style="margin-top:0">Images ${q}</div>
+      <div class="hint">Dimensions: 600 × 600 px. Maximum file size: 10 MB (Up to 9 files). Format: JPG, JPEG, PNG</div>
+      <div class="photos" id="photos"></div>
+      <div class="label star">Product name ${q}</div><div id="nameIdeas"></div>
+      <div class="field"><input id="name" maxlength="255"><span class="count" id="count">0/255</span></div>
+      <div class="label star">Category ${q}</div><div id="categoryIdeas"></div>
+      <div class="field" id="category" tabindex="0"><span class="shown"></span><i class="arrow"></i></div><div id="categoryNotice"></div>
+      <div class="label star">Brand ${q}</div><div id="brandIdeas"></div>${select("brand")}
+      <div class="label">Attributes ${q}</div>
+      <div class="group"><div class="kind">Key</div>${small("Material", "material")}${small("Shape", "shape")}</div>
+      <div class="group"><div class="kind">Optional</div>${small("Dishwasher Safe", "dishwasher")}${small("Occasion", "occasion")}${small("Pieces per Set", "pieces")}</div>
+    </div>
+    <div class="card"><h2>Product details</h2><div class="label star" style="margin-top:0">Description</div><div id="generator"></div>
+      <div class="editor"><div class="tools"><span>≡</span><span>H</span><span>B</span><span><i>I</i></span><span><u>U</u></span></div><div class="words" id="words" contenteditable="true"></div></div>
+    </div>
+    <div class="card"><h2>Sales information</h2><div class="label star" style="margin-top:0">Price &amp; Stock</div>
+      <div class="row" style="width:560px"><div class="field"><span class="before">$</span><input placeholder="Retail price"></div><div class="field"><input placeholder="Quantity"></div><button>Apply</button></div>
+      <table><tr><th><span class="star">Retail price ${q}</span></th><th><span>List price ${q}</span></th><th><span class="star">Stock ${q}</span></th><th><span>Seller SKU ${q}</span></th><th><span>Product identifier code ${q}</span></th></tr>
+      <tr>${cell("price", 1)}${cell("list_price", 1)}${cell("stock")}${cell("sku")}<td style="width:230px"><div class="row" style="gap:6px"><div class="field" style="width:84px"><span class="shown">GTIN</span><i class="arrow"></i></div><div class="field" style="flex:1;width:auto"><input id="code"></div></div></td></tr></table>
+    </div>
+    <div class="card"><h2>Product compliance</h2>
+      ${yesNo("carcinogens", "CA Prop 65: Carcinogens", "star")}${yesNo("repro", "CA Prop 65: Repro. Chems", "star")}${yesNo("dangerous", "Dangerous Goods or Hazardous Materials", "", ["Not sure"])}
+    </div>
+    <div class="card"><h2>Shipping</h2><div class="label star" style="margin-top:0">Package weight ${q}</div>
+      <div class="field" style="width:408px"><span style="width:104px">Pound (lb)</span><i class="arrow" style="margin:0 14px 0 0"></i><input id="weight" value="0.43"></div>
+      <div class="label star">Package Dimensions ${q}</div>
+      <div class="row">${[["package_height", "Height", 3], ["package_width", "Width", 9], ["package_length", "Length", 9]].map(([id, word, v]) => `<div class="field"><input id="${id}" placeholder="${word}" value="${v}"><span class="unit">inch</span></div>`).join("")}</div>
+    </div>
+  </section></div></main>`;
+
+const GATES = {
+  signin: '<div class="gate"><h1>Log in</h1><p>Practice page. There is nothing to sign in to.</p></div>',
+  security: '<div class="gate"><h1>Verify to continue</h1><p>Drag the slider to fit the puzzle. Practice page.</p></div>',
+  busy: '<div class="gate"><h1>Too many attempts</h1><p>Please try again later. Practice page.</p></div>',
+};
+
+function start() {
+  $("page").innerHTML = FORM;
+  drawPhotos();
+  const hints = !asked.get("plain");
+  if (hints) {
+    $("brandIdeas").innerHTML = '<div class="ideas">Is your brand one of these?<br><span class="chip">Xclusive</span><span class="chip">basic</span></div>';
+    $("generator").innerHTML = '<div class="ideas" style="margin-bottom:8px"><b style="color:#121415">Product description generator</b><div class="row" style="margin:8px 0"><div class="field"><input id="generatorWords"></div><button>Generate</button></div></div>';
+  }
+  for (const id of ["price", "list_price", "stock", "sku", "code", "weight", "package_length", "package_width", "package_height"])
+    $(id).addEventListener("input", () => { formValues[id] = $(id).value; });
+  $("words").addEventListener("input", () => { formValues.description = $("words").innerText; });
+  $("name").addEventListener("input", () => { formValues.name = $("name").value; $("count").textContent = `${$("name").value.length}/255`; });
+  $("name").addEventListener("change", () => {
+    if (!hints || !formValues.name) return;
+    $("nameIdeas").innerHTML = '<div class="ideas">Recommended search keywords based on category:<br><span class="chip">Kitchen</span><span class="chip">Handmade</span><span class="chip">Everyday</span><span class="chip">Gift</span></div>';
+    $("categoryIdeas").innerHTML = '<div class="ideas">Based on the title you entered, the product category could be (please choose as needed)<br><span class="chip">Home Decor &gt; Vases &gt; Glass Vases</span><br><span class="chip">Kitchen &amp; Dining &gt; Tableware &gt; Plates</span></div>';
+    for (const chip of $("categoryIdeas").querySelectorAll(".chip")) chip.onclick = () => setCategory(chip.textContent.split(" > "));
+    if (!formValues.category) {   // the page suggests a category by itself, and it can be wrong
+      setCategory(["Home Decor", "Vases", "Glass Vases"]);
+      $("categoryNotice").innerHTML = `<div class="notice">Review the suggested category to make sure it's right for your product.</div>`;
+    }
+  });
+  for (const group of document.querySelectorAll(".choices"))
+    for (const choice of group.children) choice.onclick = () => {
+      for (const dot of group.querySelectorAll(".dot")) dot.classList.remove("on");
+      choice.firstChild.classList.add("on"); formValues[group.id] = choice.textContent;
+    };
+  for (const box of document.querySelectorAll("[data-list]")) box.onclick = () => openList(box);
+  $("category").onclick = openCategories;
+  $("draft").onclick = () => save("draft");
+  $("submit").onclick = () => save("review");
+}
+
+function drawPhotos() {
+  const tiles = [];
+  for (let n = 0; n < 9; n++) {
+    const photo = formValues.photos[n];
+    if (photo) tiles.push(`<div class="tile"><img src="${photo.url}"></div>`);
+    else if (n === formValues.photos.length) tiles.push(`<div class="tile next" id="add">${n ? "Upload image" : "Upload main image"}</div>`);
+    else tiles.push('<div class="tile"></div>');
+  }
+  $("photos").innerHTML = tiles.join("");
+  $("preview").innerHTML = formValues.photos.length ? `<img src="${formValues.photos[0].url}">` : "";
+  if ($("add")) $("add").onclick = (event) => {
+    if (!asked.get("menu")) return $("chooser").click();
+    event.stopPropagation();
+    const menu = popup($("add"), '<div class="popup sources"><div id="local">Local file</div><div>Media center</div></div>');
+    menu.querySelector("#local").onclick = () => { menu.remove(); $("chooser").click(); };
+  };
+}
+$("chooser").onchange = () => {
+  for (const file of $("chooser").files)
+    if (formValues.photos.length < 9) formValues.photos.push({ name: file.name, url: URL.createObjectURL(file) });
+  $("chooser").value = ""; setTimeout(drawPhotos, 350);   // an upload takes a moment
+};
+
+function closePopups() { for (const old of document.querySelectorAll(".popup")) old.remove(); for (const box of document.querySelectorAll(".open")) box.classList.remove("open"); }
+function popup(box, html) {
+  closePopups(); box.classList.add("open");
+  const element = make(html), place = box.getBoundingClientRect();
+  element.style.left = `${place.left + scrollX}px`; element.style.top = `${place.bottom + scrollY + 4}px`;
+  document.body.append(element); return element;
+}
+addEventListener("mousedown", (event) => { if (!event.target.closest(".popup")) closePopups(); });
+addEventListener("keydown", (event) => { if (event.key === "Escape") closePopups(); });
+
+function openList(box) {   // a list with a search field, like the one for brands
+  const shown = box.querySelector(".shown"), id = box.dataset.list;
+  const list = popup(box, `<div class="popup"><div class="list" style="width:${box.offsetWidth - 2}px"></div></div>`).firstChild;
+  shown.innerHTML = '<input class="search" placeholder="">';
+  const search = shown.firstChild, draw = () => {
+    list.innerHTML = "";
+    for (const text of LISTS[id].filter((t) => t.toLowerCase().includes(search.value.toLowerCase()))) {
+      const option = make(`<div class="option"></div>`); option.textContent = text;
+      option.onclick = () => { formValues[id] = text; closePopups(); shown.textContent = text; };
+      list.append(option);
+    }
+    if (!list.children.length) list.innerHTML = '<div class="option">No results</div>';
+  };
+  search.style.width = "100%"; search.oninput = draw; search.focus(); draw();
+  search.onblur = () => setTimeout(() => { if (shown.contains(search)) shown.textContent = formValues[id] || ""; }, 150);
+}
+
+function setCategory(path) {
+  formValues.category = path.join(" > "); $("category").firstChild.textContent = path.join(" - ");
+  $("categoryNotice").innerHTML = ""; closePopups();
+}
+function openCategories() {   // menus inside menus: each choice opens the next column
+  const box = popup($("category"), '<div class="popup"></div>'), path = [];
+  const column = (options, depth) => {
+    while (box.children.length > depth) box.lastChild.remove();
+    const list = make('<div class="list"></div>'), names = Array.isArray(options) ? options : Object.keys(options);
+    for (const name of names) {
+      const option = make(`<div class="option ${Array.isArray(options) ? "" : "more"}"></div>`); option.textContent = name;
+      option.onclick = () => {
+        path.length = depth; path.push(name);
+        for (const other of list.children) other.classList.toggle("on", other === option);
+        if (Array.isArray(options)) setCategory(path); else column(options[name], depth + 1);
+      };
+      list.append(option);
+    }
+    box.append(list);
+  };
+  column(TREE, 0);
+}
+
+function save(kind) {
+  const how = asked.get("result") || "saved";
+  if (how === "refused" || !formValues.price) { $("price").closest("td").querySelector(".problem").textContent = "Enter the price"; $("price").parentNode.classList.add("bad"); return; }
+  window.saves += 1; formValues.savedAs = kind; document.title = `Practice copy, saved ${saves} times`;
+  if (how === "silent") return;
+  if (how === "leaves") { $("page").innerHTML = "<main><h1>Manage products</h1></main>"; return; }
+  document.body.append(make('<div class="toast">Practice draft saved</div>'));
+}
+
+if (GATES[asked.get("gate")]) $("page").innerHTML = GATES[asked.get("gate")]; else start();
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!doctype html>
+<!--
+  A practice shop. It builds its listing form from a listing profile, which the app puts
+  behind the "#" of the address. It runs on this computer only and sends nothing.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Practice shop</title>
+<link rel="stylesheet" href="practice.css">
+<header>
+  <h1>Create a listing</h1>
+  <p>Practice shop. Nothing here is sent anywhere.</p>
+</header>
+<form autocomplete="off" onsubmit="return false"><div id="fields"></div>
+  <button type="button" class="main" id="save">Save listing</button>
+  <div id="result"></div>
+</form>
+<script>
+  const { fields, problem } = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  const values = {}, nodes = {}, $ = id => document.getElementById(id);
+  const make = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  const list = value => Array.isArray(value) ? value : value ? [value] : [];
+  const holds = rule => !rule || (rule.values.length
+    ? list(values[rule.field]).some(v => rule.values.includes(v)) : list(values[rule.field]).length > 0);
+  const optionsOf = field => field.options_by
+    ? list(values[field.options_by.field]).flatMap(v => field.options_by.options[v] || []) : field.options;
+
+  // When a field changes, the fields that depend on it are built again, a moment later.
+  function changed(field, value) {
+    values[field.id] = value;
+    const children = fields.filter(f => [f.show_when, f.options_by].some(rule => rule && rule.field === field.id));
+    if (!children.length) return;
+    children.forEach(child => { delete values[child.id]; nodes[child.id].replaceChildren(); });
+    nodes[children[0].id].innerHTML = '<div class="loading"><i></i>Loading more fields</div>';
+    setTimeout(() => children.forEach(show), 500);
+  }
+
+  function show(field) {
+    const place = nodes[field.id];
+    place.replaceChildren();
+    if (!holds(field.show_when)) return;
+    const control = build(field);
+    if (field.type !== "checkbox") place.append(make("span", { className: "label", textContent: field.label + (field.required ? " *" : "") }));
+    place.append(control);
+  }
+
+  function build(field) {
+    const set = value => changed(field, value), options = optionsOf(field);
+    switch (field.type) {
+      case "long_text": return make("textarea", { oninput: e => set(e.target.value) });
+      case "checkbox": {
+        const box = make("input", { type: "checkbox", onchange: e => set(e.target.checked ? "Yes" : "No") });
+        return make("label", { className: "choice" }, box, " " + field.label);
+      }
+      case "radio":
+        return make("div", {}, ...options.map(option => make("label", { className: "choice" },
+          make("input", { type: "radio", name: field.id, onchange: () => set(option) }), " " + option)));
+      case "dropdown": return field.allow_custom ? searchable(options, set) : native(options, set);
+      case "multi_select": return several(options, set);
+      case "images": case "files": return upload(field, set);
+      case "attributes": return pairs(set);
+      default: return make("input", { type: "text", oninput: e => set(problem === "cut-price" && field.type === "price"
+        ? (e.target.value = e.target.value.slice(0, 2)) : e.target.value) });
+    }
+  }
+
+  const native = (options, set) => make("select", { onchange: e => set(e.target.value) },
+    make("option", { value: "", textContent: "Choose" }), ...options.map(o => make("option", { textContent: o })));
+
+  // A list that also accepts words of your own, with Enter. Unfinished typing is discarded.
+  function searchable(options, set) {
+    const input = make("input", { type: "text", placeholder: "Choose or type" }), box = make("div", { className: "list", hidden: true });
+    let kept = "";
+    const pick = value => { input.value = kept = value; box.hidden = true; set(value); };
+    const open = () => {
+      const text = input.value.trim().toLowerCase(), found = options.filter(o => o.toLowerCase().includes(text));
+      box.replaceChildren(...(found.length ? found : ["Press Enter to use your own text"]).map(o => make("div", { textContent: o,
+        onmousedown: e => { e.preventDefault(); if (options.includes(o)) pick(o); } })));
+      box.hidden = false;
+    };
+    input.onfocus = input.oninput = open;
+    input.onkeydown = e => { if (e.key === "Enter" && input.value.trim()) pick(input.value.trim()); };
+    input.onblur = () => { box.hidden = true; input.value = kept; };
+    return make("div", { className: "holder" }, input, box);
+  }
+
+  function several(options, set) {
+    const chosen = new Set(), shown = make("div", { className: "combo", tabIndex: 0, textContent: "Choose" }), box = make("div", { className: "list", hidden: true });
+    shown.setAttribute("role", "combobox");
+    options.forEach(o => {
+      const tick = make("input", { type: "checkbox", tabIndex: -1 });
+      box.append(make("div", { onclick: () => {
+        chosen.has(o) ? chosen.delete(o) : chosen.add(o);
+        tick.checked = chosen.has(o);
+        const all = options.filter(x => chosen.has(x));
+        shown.textContent = all.join(", ") || "Choose";
+        set(all);
+      } }, tick, o));
+    });
+    shown.onclick = () => { box.hidden = !box.hidden; };
+    return make("div", { className: "holder" }, shown, box);
+  }
+
+  function upload(field, set) {
+    const input = make("input", { type: "file", multiple: true, hidden: true }), shown = make("div", { className: "previews" });
+    input.onchange = () => {
+      const files = [...input.files];
+      shown.innerHTML = '<div class="loading" style="margin:0"><i></i>Uploading</div>';
+      setTimeout(() => {
+        shown.replaceChildren(...files.map(f => field.type === "images" ? make("img", { src: URL.createObjectURL(f) }) : make("div", { textContent: f.name })));
+        set(files.map(f => f.name));
+      }, 500);
+    };
+    return make("div", {}, make("button", { type: "button", textContent: field.type === "images" ? "Add photos" : "Add files", onclick: () => input.click() }), input, shown);
+  }
+
+  function pairs(set) {
+    const rows = make("div", { className: "pairs" });
+    const read = () => set([...rows.children].map(row => [...row.children].map(i => i.value).join(": ")));
+    return make("div", {}, make("button", { type: "button", textContent: "Add attribute", onclick: () =>
+      rows.prepend(make("div", {}, make("input", { type: "text", oninput: read }), make("input", { type: "text", oninput: read }))) }), rows);
+  }
+
+  fields.forEach(field => $("fields").append(nodes[field.id] = make("div", { className: "field" })));
+  fields.forEach(show);
+  document.addEventListener("mousedown", e => { if (!e.target.closest(".holder")) document.querySelectorAll(".list").forEach(l => l.hidden = true); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".list").forEach(l => l.hidden = true); });
+
+  let presses = 0;
+  $("save").onclick = () => {
+    presses += 1;
+    document.title = `Practice shop, saved ${presses} times`;
+    const missing = fields.filter(f => holds(f.show_when) && (f.required || (f.required_when && holds(f.required_when))) && !list(values[f.id]).length).map(f => f.label);
+    if (missing.length) { $("result").innerHTML = `<div class="error">Please fill in: ${missing.join(", ")}</div>`; return; }
+    if (problem === "silent") { $("save").disabled = true; return; }
+    document.querySelector("form").replaceWith(make("div", { className: "saved" }, make("div", { className: "done", textContent: "Listing saved" })));
+  };
+  window.formValues = values;
+</script>
+</html>

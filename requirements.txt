@@ -1,0 +1,8 @@
+# What the app needs to run. Later phases add to this list when they need to.
+PySide6>=6.8,<7              # the desktop UI, with an embedded Chromium browser
+pydantic>=2.7,<3             # validates settings and saved column matches
+openpyxl>=3.1,<4             # reads .xlsx files
+xlrd>=2.0,<3                 # reads old .xls files
+opencv-python-headless>=4.10 # finds fields and buttons on the screen. "headless" on purpose:
+                             # the normal version brings its own Qt, which breaks ours
+numpy>=1.26                  # pictures are numpy arrays
